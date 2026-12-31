@@ -1,37 +1,48 @@
 # GiftCart
-A free-first gifting storefront and Cloudflare/Supabase backend. This is a staging build, with fictional catalogue data and test payments disabled by default. It is not ready to accept real orders.
 
-## Implemented
-- Responsive React storefront with custom illustrated product assets; catalogue search, category and occasion filtering, text personalisation preview, wishlist, cart and checkout UI.
-- Hono Pages API and compatible Workers preview entry.
-- SQL migration: durable product/stock/order/payment/outbox records, stock constraints, atomic checkout reservation, idempotent request IDs, owner-scoped order reads, capture event deduplication, expiry, admin adjustment and explicit service-role-only RPC grants. PGlite tests exercise the actual SQL.
-- Email/password registration with name, six-digit email verification, resend and password login; server-only access/refresh cookies. Email delivery is disabled until configured.
-- Razorpay test order initiation and signed capture webhook; gated off unless all required secrets and explicit checkout setting are present. Unknown creation results fail closed. Late capture recorded for review, no automatic refunds.
-- Rule-based product suggestions; an LLM provider has not been connected. Preview lookup does not send customer data to an AI provider.
+GiftCart is a staging storefront built with React, Cloudflare Pages Functions and Supabase. The catalogue and inventory are fictional. Staging checkout reserves sample stock and can mark a reservation as confirmed for testing. The flow does not collect card details, delivery addresses or payments.
 
-## Run and test
+## Run the checks
+
+Node.js 22 or later is required.
+
 ```sh
 npm ci
 npm run typecheck
 npm test
 npm run build
-npm run pages:dev
 ```
 
-Browser script: `node tests/browser-check.mjs` (requires Playwright and a supported Chromium install).
-For preview, keep `ALLOW_CHECKOUT=false` and `APP_MODE=staging`.
+The database tests apply the actual migrations to an isolated PostgreSQL engine using PGlite. They cover price calculation, stock limits, rollback, idempotency, cancellation, expiry, cart versioning, order ownership and administrative permissions. PGlite serializes queries on its connection. The last-item test exercises simultaneous application submissions. For two independent database connections, set the GIFTCART_POSTGRES_BIN variable to the bin directory of a local PostgreSQL installation, then run node tests/postgres-concurrency.mjs. It starts a fresh loopback-only server in the operating system temporary directory and shuts it down after verification.
 
-## Deployment
-Apply `supabase/migrations/001_giftcart.sql`, then `supabase/migrations/002_cart_operations.sql`, and `supabase/seed.sql` only to a new empty staging project. Use separate production data and credentials.
-Enable Email provider and confirm email in Supabase. Configure custom SMTP in Authentication > Emails > SMTP Settings. Set Confirm sign up template to include {{ .Token }} as a six-digit code (not a confirmation link), set OTP length to six and a short expiry. Verify actual external delivery, confirmation and login using an authorized test address before setting EMAIL_AUTH_CONFIGURED=true in Cloudflare. Keep Google provider disabled. Configure server-side values through Cloudflare environment settings and store confidential keys as secrets:
-- SUPABASE_URL
-- SUPABASE_PUBLISHABLE_KEY
-- SUPABASE_SERVICE_ROLE_KEY
-- RAZORPAY_KEY_ID (test only)
-- RAZORPAY_KEY_SECRET
-- RAZORPAY_WEBHOOK_SECRET
+For the browser and Cloudflare Pages smoke test, install Playwright Chromium, then run the browser check after the build. Use an existing browser installation by setting `PLAYWRIGHT_BROWSERS_PATH`. Set your cache and temporary directories before downloading dependencies if your environment requires a specific drive.
 
-Use Cloudflare Pages project on the Free plan: `npm run build`, then `wrangler pages deploy dist --project-name <approved-name>`. /api/* alone invokes Pages Functions. For the optional Workers preview, use wrangler.preview.jsonc. Pages deployments must include the built _routes.json with /api/* so API requests reach the backend. Google sign-in is disabled in this build. Schedule `workers/scheduled.ts` in a dedicated Worker or a trusted database cron to expire reservations.
+```sh
+npx playwright install chromium
+node tests/browser-check.mjs
+```
 
-## Still required before full production
-Live SMTP-backed email verification and password recovery, Cloudflare redeployment (staging Supabase schema has been deployed and verified; reapply migrations only for a new environment), Razorpay test configuration and end-to-end payment/reconciliation tests, real catalogue and verified delivery rules, authenticated persistent cart merge, customer photo quarantine/validation and private storage, scheduled outbox consumer and notifications, coupon/redemption and capacity/bundle reservation logic, cancellation/returns/refunds and fulfillment, admin analytics, rate-limiting and abuse load tests, backup/restore and operational runbooks. No production payment or shipping claim is enabled. No third-party service credentials have been stored in this source.
+The smoke test starts local Cloudflare Pages and a loopback RPC adapter backed by the freshly migrated PostgreSQL engine. It verifies routing and headers, mobile browsing, keyboard interaction and the staging order flow. The adapter does not exercise hosted Supabase authentication or PostgREST.
+
+## Start against Supabase staging
+
+1. Use an isolated empty Supabase project. Apply the migrations in `supabase/migrations` in order, then apply `supabase/seed.sql`. When using a local Supabase CLI project, run the equivalent local migration and seed flow. The restored migrations define a new `giftcart` schema and must be reconciled with prior RPCs and data before applying to an existing project.
+2. Copy `.dev.vars.example` to the ignored `.dev.vars` file. Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` from the isolated project. Keep the service key on the server. Leave staging flags off in any shared production configuration.
+3. Set `STAGING_CHECKOUT=true` only for a staging environment with lifecycle tests enabled. For account testing, create confirmed staging-only Supabase Auth users using the dashboard, then enable `STAGING_ACCOUNT_LOGIN`. Public user registration and email delivery are outside this staging flow. An operator can add an authorized staging user's Auth UUID to `giftcart.admins` to test inventory changes.
+4. Run `npm run build` and `npm run pages:dev`. Visit the URL Wrangler prints. A configuration without Supabase can browse the demo catalogue.
+5. For an optional Workers preview, run `npx wrangler dev --config wrangler.preview.jsonc`. The preview routes the API and serves the SPA from the asset binding.
+6. Test expiry with a test reservation. Wait for it to expire and invoke the scheduled Worker locally with Wrangler's scheduled testing mode, or call `gc_expire` from the staging SQL editor. For a hosted staging schedule, use `wrangler.scheduled.jsonc` and supply its staging server bindings through Cloudflare. It runs every five minutes and processes up to 100 due reservations per run.
+
+Pages serves the Vite build from `dist`. Vite copies `public/_routes.json` and `public/_headers` into that directory. API responses set their own cache and content-type headers. Confirm that a new staging deployment receives these files before promoting it.
+
+## Rebuilt architecture
+
+The original database migrations, seed, Worker entry points and referenced tests were unavailable in the GitHub and deployed build examined during the audit. The replacements implement the current catalogue, cart and staging-order contracts. The Pages API uses server-only database RPCs. The database locks product rows in ID order during stock reservation, scopes orders to a server-established owner, checks admin membership for inventory updates, and restricts RPC execution to the service role. Staging order confirmation records a test lifecycle event and keeps the inventory allocation.
+
+## Production decisions
+
+- Select a payment and refund approach within the approved service boundary. Online payment, capture, webhook handling and fulfillment in this branch are disabled.
+- Decide how to deliver account recovery and transactional email before enabling customer registration.
+- Verify real catalogue data, pricing, tax, privacy and retention requirements, delivery estimates, returns and fulfillment.
+- Validate on a fresh hosted Supabase staging project. Verify scheduled expiry, Supabase session handling, and deployed RPC access before production.
+- Review recovered or existing database state, migration compatibility, backups and rollback before applying migrations to a live database. Deploy to an isolated Cloudflare staging environment before promoting anything to the live project.

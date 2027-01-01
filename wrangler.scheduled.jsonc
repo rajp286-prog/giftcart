@@ -1,7 +1,0 @@
-{
-  "name": "giftcart-staging-expiry",
-  "main": "workers/scheduled.ts",
-  "compatibility_date": "2026-12-29",
-  "triggers": { "crons": ["*/5 * * * *"] },
-  "vars": { "APP_MODE": "staging" }
-}

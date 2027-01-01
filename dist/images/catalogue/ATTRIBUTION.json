@@ -1,0 +1,44 @@
+{
+  "/images/catalogue/candle.webp": {
+    "source": "https://www.pexels.com/photo/close-up-photo-of-candle-on-an-amber-glass-7795651/",
+    "photographer": "Alesia Kozik",
+    "license": "https://www.pexels.com/license/",
+    "usage": "Illustrative reference photo for sample product; not a photo of confirmed GiftCart inventory.",
+    "size_bytes": 53256
+  },
+  "/images/catalogue/mug.webp": {
+    "source": "https://www.pexels.com/photo/white-ceramic-mug-on-white-table-6312237/",
+    "photographer": "KATRIN BOLOVTSOVA",
+    "license": "https://www.pexels.com/license/",
+    "usage": "Illustrative reference photo for sample product; not a photo of confirmed GiftCart inventory.",
+    "size_bytes": 8360
+  },
+  "/images/catalogue/box.webp": {
+    "source": "https://www.pexels.com/photo/a-box-with-a-candle-salt-and-other-items-27592688/",
+    "photographer": "Karina",
+    "license": "https://www.pexels.com/license/",
+    "usage": "Illustrative reference photo for sample product; not a photo of confirmed GiftCart inventory.",
+    "size_bytes": 138048
+  },
+  "/images/catalogue/frame.webp": {
+    "source": "https://www.pexels.com/photo/blank-picture-frame-on-glass-table-8533746/",
+    "photographer": "Hanna Pad",
+    "license": "https://www.pexels.com/license/",
+    "usage": "Illustrative reference photo for sample product; not a photo of confirmed GiftCart inventory.",
+    "size_bytes": 19200
+  },
+  "/images/catalogue/journal.webp": {
+    "source": "https://www.pexels.com/photo/black-notebook-on-white-textile-10194604/",
+    "photographer": "Valeria Palesska",
+    "license": "https://www.pexels.com/license/",
+    "usage": "Illustrative reference photo for sample product; not a photo of confirmed GiftCart inventory.",
+    "size_bytes": 95898
+  },
+  "/images/catalogue/plant.webp": {
+    "source": "https://www.pexels.com/photo/a-potted-succulent-plant-on-a-white-round-stand-9130702/",
+    "photographer": "KATRIN BOLOVTSOVA",
+    "license": "https://www.pexels.com/license/",
+    "usage": "Illustrative reference photo for sample product; not a photo of confirmed GiftCart inventory.",
+    "size_bytes": 24362
+  }
+}
